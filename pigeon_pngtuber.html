@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Pigeon PNGtuber</title>
+		<style>
+			html, body {
+			  margin: 0;
+			  padding: 0;
+			  width: 100%;
+			  height: 100%;
+			  overflow: hidden;
+			  background: transparent;
+			  font-family: 'Segoe UI', Arial, sans-serif;
+			}
+
+			#bg {
+			  position: fixed;
+			  inset: 0;
+			  z-index: -1;
+			  background: transparent;
+			}
+
+			#stage {
+			  position: fixed;
+			  inset: 0;
+			  display: flex;
+			  align-items: center;
+			  justify-content: center;
+			}
+
+			#pigeonWrap {
+			  width: min(70vw, 70vh);
+			  max-width: 600px;
+			  animation: bob 2.6s ease-in-out infinite;
+			  transform-origin: center bottom;
+			}
+
+			#pigeonWrap.mirror { transform: scaleX(-1); }
+
+			#pigeonWrap.talking {
+			  animation: bobTalk 0.45s ease-in-out infinite;
+			}
+
+			@keyframes bob {
+			  0%, 100% { transform: translateY(0) rotate(0deg); }
+			  50% { transform: translateY(-6px) rotate(-0.6deg); }
+			}
+			@keyframes bobTalk {
+			  0%, 100% { transform: translateY(0) rotate(0deg); }
+			  50% { transform: translateY(-10px) rotate(0.8deg); }
+			}
+
+			#eyelidL, #eyelidR {
+			  animation: blink 4.5s infinite;
+			  transform-origin: center;
+			}
+			@keyframes blink {
+			  0%, 92%, 100% { transform: scaleY(0); }
+			  94% { transform: scaleY(1); }
+			  96% { transform: scaleY(0); }
+			}
+
+			/* --- Control panel --- */
+			#panel {
+			  position: fixed;
+			  top: 12px;
+			  left: 12px;
+			  background: rgba(20, 20, 24, 0.82);
+			  color: #eee;
+			  padding: 14px 16px;
+			  border-radius: 12px;
+			  font-size: 13px;
+			  width: 250px;
+			  box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+			  z-index: 10;
+			}
+			#panel h3 {
+			  margin: 0 0 8px 0;
+			  font-size: 14px;
+			  color: #ffcf6b;
+			}
+			#panel label {
+			  display: block;
+			  margin-top: 8px;
+			  font-size: 12px;
+			  color: #ccc;
+			}
+			#panel select, #panel input[type=range], #panel input[type=color] {
+			  width: 100%;
+			  margin-top: 3px;
+			}
+			#panel button {
+			  margin-top: 10px;
+			  width: 100%;
+			  padding: 7px;
+			  border: none;
+			  border-radius: 8px;
+			  background: #ffcf6b;
+			  color: #222;
+			  font-weight: bold;
+			  cursor: pointer;
+			}
+			#panel button:hover { background: #ffd987; }
+			#panel .row { display: flex; gap: 8px; }
+			#panel .row > * { flex: 1; }
+			#status {
+			  margin-top: 8px;
+			  font-size: 12px;
+			  color: #9be89b;
+			}
+			#status.off { color: #e89b9b; }
+			#hideBtn {
+			  position: fixed;
+			  top: 12px;
+			  right: 12px;
+			  z-index: 11;
+			  background: rgba(20,20,24,0.7);
+			  color: #eee;
+			  border: none;
+			  border-radius: 8px;
+			  padding: 6px 10px;
+			  cursor: pointer;
+			  font-size: 12px;
+			}
+			.hidden-ui #panel, .hidden-ui #hideBtn { display: none; }
+
+			#meterWrap {
+			  margin-top: 8px;
+			  height: 8px;
+			  background: #333;
+			  border-radius: 4px;
+			  overflow: hidden;
+			}
+			#meter {
+			  height: 100%;
+			  width: 0%;
+			  background: linear-gradient(90deg, #6bff9e, #ffe36b, #ff6b6b);
+			}
+		</style>
+	</head>
+	<body>
+		<div id="bg"></div>
+
+		<button id="hideBtn" title="Hide UI (H)">Hide UI</button>
+
+		<div id="panel">
+			<h3>🐦 Pigeon PNGtuber</h3>
+
+			<button id="micBtn">Enable Microphone</button>
+			<div id="status" class="off">mic: off</div>
+			<div id="meterWrap"><div id="meter"></div></div>
+
+			<label
+				>Mic device
+				<select id="micSelect"></select>
+			</label>
+
+			<label
+				>Sensitivity (lower = more sensitive)
+				<input
+					type="range"
+					id="threshold"
+					min="1"
+					max="60"
+					value="18"
+				/>
+			</label>
+
+			<label
+				>Smoothing
+				<input
+					type="range"
+					id="smoothing"
+					min="0"
+					max="90"
+					value="45"
+				/>
+			</label>
+
+			<div class="row">
+				<label><input type="checkbox" id="mirror" /> Mirror</label>
+				<label><input type="checkbox" id="crown" /> Crown</label>
+			</div>
+
+			<label
+				>Background
+				<select id="bgMode">
+					<option value="transparent">Transparent</option>
+					<option value="green">Green screen</option>
+					<option value="custom">Custom color</option>
+				</select>
+			</label>
+			<input
+				type="color"
+				id="bgColor"
+				value="#00ff00"
+				style="display:none; margin-top:6px;"
+			/>
+
+			<label style="margin-top:10px; color:#999; font-size:11px;">
+				Tip: hold <b>Space</b> to test the mouth without a mic.
+			</label>
+		</div>
+
+		<div id="stage">
+			<div id="pigeonWrap">
+				<svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+					<defs>
+						<radialGradient
+							id="iridescent"
+							cx="50%"
+							cy="40%"
+							r="70%"
+						>
+							<stop offset="0%" stop-color="#7bd88f" />
+							<stop offset="45%" stop-color="#5aa9c4" />
+							<stop offset="100%" stop-color="#8a5fb0" />
+						</radialGradient>
+						<linearGradient
+							id="bodyShade"
+							x1="0"
+							y1="0"
+							x2="0"
+							y2="1"
+						>
+							<stop offset="0%" stop-color="#a7abb4" />
+							<stop offset="100%" stop-color="#82868f" />
+						</linearGradient>
+					</defs>
+
+					<!-- wings -->
+					<g id="wingLeft">
+						<ellipse
+							cx="118"
+							cy="330"
+							rx="58"
+							ry="105"
+							transform="rotate(-12 118 330)"
+							fill="#6f7480"
+						/>
+						<ellipse
+							cx="120"
+							cy="360"
+							rx="40"
+							ry="14"
+							transform="rotate(-8 120 360)"
+							fill="#555a64"
+						/>
+						<ellipse
+							cx="115"
+							cy="390"
+							rx="34"
+							ry="10"
+							transform="rotate(-8 115 390)"
+							fill="#4a4e57"
+						/>
+					</g>
+					<g id="wingRight">
+						<ellipse
+							cx="382"
+							cy="330"
+							rx="58"
+							ry="105"
+							transform="rotate(12 382 330)"
+							fill="#6f7480"
+						/>
+						<ellipse
+							cx="380"
+							cy="360"
+							rx="40"
+							ry="14"
+							transform="rotate(8 380 360)"
+							fill="#555a64"
+						/>
+						<ellipse
+							cx="385"
+							cy="390"
+							rx="34"
+							ry="10"
+							transform="rotate(8 385 390)"
+							fill="#4a4e57"
+						/>
+					</g>
+
+					<!-- body -->
+					<ellipse
+						cx="250"
+						cy="350"
+						rx="150"
+						ry="135"
+						fill="url(#bodyShade)"
+					/>
+					<ellipse cx="250" cy="385" rx="92" ry="88" fill="#d7d9dd" />
+
+					<!-- neck iridescent patch -->
+					<ellipse
+						cx="250"
+						cy="252"
+						rx="95"
+						ry="45"
+						fill="url(#iridescent)"
+						opacity="0.9"
+					/>
+
+					<!-- head -->
+					<circle cx="250" cy="185" r="92" fill="#9a9ea7" />
+					<circle
+						cx="250"
+						cy="185"
+						r="92"
+						fill="url(#bodyShade)"
+						opacity="0.5"
+					/>
+
+					<!-- crown (hidden by default) -->
+					<g id="crownGroup" style="display:none;">
+						<polygon
+							points="205,110 215,75 232,100 250,68 268,100 285,75 295,110"
+							fill="#ffd54a"
+							stroke="#c9971f"
+							stroke-width="3"
+							stroke-linejoin="round"
+						/>
+						<circle cx="215" cy="75" r="5" fill="#e05a5a" />
+						<circle cx="250" cy="68" r="5" fill="#5a9be0" />
+						<circle cx="285" cy="75" r="5" fill="#e05a5a" />
+					</g>
+
+					<!-- eyes -->
+					<g>
+						<circle cx="205" cy="170" r="17" fill="#fff" />
+						<circle
+							cx="205"
+							cy="170"
+							r="17"
+							fill="none"
+							stroke="#e8a13d"
+							stroke-width="3"
+						/>
+						<circle cx="207" cy="172" r="8" fill="#221c15" />
+						<circle cx="203" cy="168" r="2.5" fill="#fff" />
+						<ellipse
+							id="eyelidL"
+							cx="205"
+							cy="170"
+							rx="18"
+							ry="18"
+							fill="#9a9ea7"
+						/>
+					</g>
+					<g>
+						<circle cx="295" cy="170" r="17" fill="#fff" />
+						<circle
+							cx="295"
+							cy="170"
+							r="17"
+							fill="none"
+							stroke="#e8a13d"
+							stroke-width="3"
+						/>
+						<circle cx="297" cy="172" r="8" fill="#221c15" />
+						<circle cx="293" cy="168" r="2.5" fill="#fff" />
+						<ellipse
+							id="eyelidR"
+							cx="295"
+							cy="170"
+							rx="18"
+							ry="18"
+							fill="#9a9ea7"
+						/>
+					</g>
+
+					<!-- beak: closed -->
+					<g id="beakClosed">
+						<polygon
+							points="230,208 270,208 250,236"
+							fill="#e8a13d"
+							stroke="#c07f26"
+							stroke-width="2"
+							stroke-linejoin="round"
+						/>
+					</g>
+
+					<!-- beak: open -->
+					<g id="beakOpen" style="display:none;">
+						<polygon
+							points="228,204 272,204 250,222"
+							fill="#e8a13d"
+							stroke="#c07f26"
+							stroke-width="2"
+							stroke-linejoin="round"
+						/>
+						<ellipse
+							cx="250"
+							cy="223"
+							rx="16"
+							ry="10"
+							fill="#7a2020"
+						/>
+						<polygon
+							points="234,232 266,232 250,246"
+							fill="#e8a13d"
+							stroke="#c07f26"
+							stroke-width="2"
+							stroke-linejoin="round"
+						/>
+					</g>
+				</svg>
+			</div>
+		</div>
+
+		<script>
+			(function () {
+			  const pigeonWrap = document.getElementById('pigeonWrap');
+			  const beakClosed = document.getElementById('beakClosed');
+			  const beakOpen = document.getElementById('beakOpen');
+			  const micBtn = document.getElementById('micSelect') && document.getElementById('micBtn');
+			  const micSelect = document.getElementById('micSelect');
+			  const statusEl = document.getElementById('status');
+			  const thresholdSlider = document.getElementById('threshold');
+			  const smoothingSlider = document.getElementById('smoothing');
+			  const mirrorBox = document.getElementById('mirror');
+			  const crownBox = document.getElementById('crown');
+			  const bgModeSelect = document.getElementById('bgMode');
+			  const bgColorInput = document.getElementById('bgColor');
+			  const meter = document.getElementById('meter');
+			  const hideBtn = document.getElementById('hideBtn');
+			  const bgDiv = document.getElementById('bg');
+
+			  let audioCtx, analyser, source, dataArray, rafId;
+			  let smoothedVolume = 0;
+			  let talking = false;
+			  let lastChange = 0;
+			  const MIN_HOLD_MS = 90; // avoid flicker
+
+			  function setTalking(state) {
+			    const now = performance.now();
+			    if (state === talking) return;
+			    if (now - lastChange < MIN_HOLD_MS) return;
+			    talking = state;
+			    lastChange = now;
+			    beakClosed.style.display = talking ? 'none' : 'block';
+			    beakOpen.style.display = talking ? 'block' : 'none';
+			    pigeonWrap.classList.toggle('talking', talking);
+			  }
+
+			  function analyseLoop() {
+			    analyser.getByteTimeDomainData(dataArray);
+			    let sumSquares = 0;
+			    for (let i = 0; i < dataArray.length; i++) {
+			      const v = (dataArray[i] - 128) / 128;
+			      sumSquares += v * v;
+			    }
+			    const rms = Math.sqrt(sumSquares / dataArray.length); // ~0 - 1
+			    const smoothing = smoothingSlider.value / 100; // 0 - 0.9
+			    smoothedVolume = smoothedVolume * smoothing + rms * (1 - smoothing);
+
+			    const thresholdVal = thresholdSlider.value / 400; // slider 1-60 -> ~0.0025-0.15
+			    setTalking(smoothedVolume > thresholdVal);
+
+			    meter.style.width = Math.min(100, smoothedVolume * 400) + '%';
+
+			    rafId = requestAnimationFrame(analyseLoop);
+			  }
+
+			  async function populateMicList() {
+			    try {
+			      const devices = await navigator.mediaDevices.enumerateDevices();
+			      micSelect.innerHTML = '';
+			      devices.filter(d => d.kind === 'audioinput').forEach((d, i) => {
+			        const opt = document.createElement('option');
+			        opt.value = d.deviceId;
+			        opt.textContent = d.label || ('Microphone ' + (i + 1));
+			        micSelect.appendChild(opt);
+			      });
+			    } catch (e) {
+			      console.warn('Could not list devices', e);
+			    }
+			  }
+
+			  async function startMic(deviceId) {
+			    stopMic();
+			    try {
+			      const constraints = { audio: deviceId ? { deviceId: { exact: deviceId } } : true };
+			      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+			      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+			      analyser = audioCtx.createAnalyser();
+			      analyser.fftSize = 1024;
+			      dataArray = new Uint8Array(analyser.fftSize);
+			      source = audioCtx.createMediaStreamSource(stream);
+			      source.connect(analyser);
+			      statusEl.textContent = 'mic: on';
+			      statusEl.classList.remove('off');
+			      await populateMicList();
+			      analyseLoop();
+			    } catch (err) {
+			      statusEl.textContent = 'mic error: ' + err.message;
+			      statusEl.classList.add('off');
+			      console.error(err);
+			    }
+			  }
+
+			  function stopMic() {
+			    if (rafId) cancelAnimationFrame(rafId);
+			    if (source) { try { source.disconnect(); } catch (e) {} }
+			    if (audioCtx) { try { audioCtx.close(); } catch (e) {} }
+			    statusEl.textContent = 'mic: off';
+			    statusEl.classList.add('off');
+			  }
+
+			  micBtn.addEventListener('click', async () => {
+			    if (statusEl.textContent === 'mic: on') {
+			      stopMic();
+			      micBtn.textContent = 'Enable Microphone';
+			    } else {
+			      await startMic(micSelect.value || undefined);
+			      micBtn.textContent = 'Disable Microphone';
+			    }
+			  });
+
+			  micSelect.addEventListener('change', () => {
+			    if (statusEl.textContent === 'mic: on') startMic(micSelect.value);
+			  });
+
+			  mirrorBox.addEventListener('change', () => {
+			    pigeonWrap.classList.toggle('mirror', mirrorBox.checked);
+			  });
+
+			  crownBox.addEventListener('change', () => {
+			    document.getElementById('crownGroup').style.display = crownBox.checked ? 'block' : 'none';
+			  });
+
+			  bgModeSelect.addEventListener('change', () => {
+			    const mode = bgModeSelect.value;
+			    bgColorInput.style.display = mode === 'custom' ? 'block' : 'none';
+			    if (mode === 'transparent') {
+			      document.body.style.background = 'transparent';
+			      bgDiv.style.background = 'transparent';
+			    } else if (mode === 'green') {
+			      document.body.style.background = '#00ff00';
+			      bgDiv.style.background = '#00ff00';
+			    } else {
+			      document.body.style.background = bgColorInput.value;
+			      bgDiv.style.background = bgColorInput.value;
+			    }
+			  });
+
+			  bgColorInput.addEventListener('input', () => {
+			    if (bgModeSelect.value === 'custom') {
+			      document.body.style.background = bgColorInput.value;
+			      bgDiv.style.background = bgColorInput.value;
+			    }
+			  });
+
+			  // Space bar test mode (hold to open mouth) when mic is off
+			  window.addEventListener('keydown', (e) => {
+			    if (e.code === 'Space') {
+			      e.preventDefault();
+			      if (statusEl.textContent !== 'mic: on') setTalking(true);
+			    }
+			    if (e.key.toLowerCase() === 'h') {
+			      document.body.classList.toggle('hidden-ui');
+			    }
+			  });
+			  window.addEventListener('keyup', (e) => {
+			    if (e.code === 'Space' && statusEl.textContent !== 'mic: on') {
+			      lastChange = 0; // allow immediate close
+			      setTalking(false);
+			    }
+			  });
+
+			  hideBtn.addEventListener('click', () => {
+			    document.body.classList.add('hidden-ui');
+			  });
+
+			  // populate device list once permission-less (labels blank until granted)
+			  populateMicList();
+			})();
+		</script>
+	</body>
+</html>
